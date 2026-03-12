@@ -55,7 +55,7 @@ jobs:
         strategy:
             matrix:
                 # Hier definierst du die Ziel-Systeme
-                os: [ubuntu-latest]
+                os: [ubuntu-latest, windows-latest, macos-latest]
 
         steps:
             - name: Checkout Code
