@@ -98,7 +98,7 @@ jobs:
 
             - name: Make gradlew executable
               run: chmod +x gradlew
-              
+
             - name: Build with JLink
               run: ./gradlew :blockly:jpackageImage
 
@@ -112,8 +112,8 @@ jobs:
                   fi
               shell: bash # Erzwingt Bash auch auf Windows für einfachere if-Logik
 
-            # - name: Upload Artifacts
-            #   uses: actions/upload-artifact@v4
-            #   with:
-            #       name: executable-${{ matrix.os }}
-            #       path: app-*.zip
+            - name: Upload Artifacts
+              uses: actions/upload-artifact@v4
+              with:
+                  name: executable-${{ matrix.os }}
+                  path: app-*.zip
