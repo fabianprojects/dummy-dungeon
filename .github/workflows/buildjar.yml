@@ -78,9 +78,9 @@ jobs:
                 # Da JLink einen ganzen Ordner erstellt, zippen wir ihn
               run: |
                   if [ "${{ runner.os }}" == "Windows" ]; then
-                    Compress-Archive -Path blockly/build/* -DestinationPath app-windows.zip
+                    Compress-Archive -Path blockly/build/install blockly/build/jpackage app-windows.zip
                   else
-                    zip -r app-${{ matrix.os }}.zip blockly/build/
+                    zip -r app-${{ matrix.os }}.zip blockly/build/install blockly/build/jpackage
                   fi
               shell: bash # Erzwingt Bash auch auf Windows für einfachere if-Logik
 
@@ -99,6 +99,9 @@ jobs:
               uses: actions/checkout@v3
               with:
                   fetch-depth: 0
+
+            - name: List files
+              run: ls -R
 
             - name: Download the JARs
               uses: actions/download-artifact@v4
