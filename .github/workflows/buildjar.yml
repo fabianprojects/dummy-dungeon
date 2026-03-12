@@ -83,7 +83,7 @@ jobs:
         strategy:
             matrix:
                 # Hier definierst du die Ziel-Systeme
-                os: [windows-latest]
+                os: [ubuntu-latest]
 
         steps:
             - name: Checkout Code
@@ -94,23 +94,26 @@ jobs:
               with:
                   java-version: '21' # Deine Java Version
                   distribution: 'temurin'
-                  cache: 'maven' # oder 'gradle'
+                  cache: 'gradle' # oder 'gradle'
 
+            - name: Make gradlew executable
+              run: chmod +x gradlew
+              
             - name: Build with JLink
-              run: ./gradlew jpackageImage
+              run: ./gradlew :blockly:jpackageImage
 
             - name: Archive Executable
                 # Da JLink einen ganzen Ordner erstellt, zippen wir ihn
               run: |
                   if [ "${{ runner.os }}" == "Windows" ]; then
-                    Compress-Archive -Path target/image/* -DestinationPath app-windows.zip
+                    Compress-Archive -Path blockly/build/* -DestinationPath app-windows.zip
                   else
-                    zip -r app-${{ matrix.os }}.zip target/image/
+                    zip -r app-${{ matrix.os }}.zip blockly/build/
                   fi
               shell: bash # Erzwingt Bash auch auf Windows für einfachere if-Logik
 
-            - name: Upload Artifacts
-              uses: actions/upload-artifact@v4
-              with:
-                  name: executable-${{ matrix.os }}
-                  path: app-*.zip
+            # - name: Upload Artifacts
+            #   uses: actions/upload-artifact@v4
+            #   with:
+            #       name: executable-${{ matrix.os }}
+            #       path: app-*.zip
