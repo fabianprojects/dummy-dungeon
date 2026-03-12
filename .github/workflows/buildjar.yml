@@ -103,10 +103,12 @@ jobs:
             - name: List files
               run: ls -R
 
-            - name: Download the JARs
+            - name: Download all artifacts
               uses: actions/download-artifact@v4
               with:
-                  name: Blockly-JARs
+                  # Wir lassen 'name' weg, um ALLE Artefakte zu bekommen
+                  # path: . (Standard) lädt sie in den aktuellen Ordner
+                  merge-multiple: true # Flacht die Struktur ab, damit alles im Root liegt
 
             - name: Install GitHub CLI
               run: sudo apt update && sudo apt install -y gh
