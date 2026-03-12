@@ -48,35 +48,7 @@ jobs:
               with:
                   name: Blockly-JARs
                   path: blockly/build/libs/*.jar
-    deploy:
-        needs: build
-        runs-on: ubuntu-latest
-        permissions:
-            contents: write
-        steps:
-            - name: Checkout repository
-              uses: actions/checkout@v3
-              with:
-                  fetch-depth: 0
 
-            - name: Download the JARs
-              uses: actions/download-artifact@v4
-              with:
-                  name: Blockly-JARs
-
-            - name: Install GitHub CLI
-              run: sudo apt update && sudo apt install -y gh
-
-            - name: Create GitHub Release
-              run: |
-                  TAG="v1.0.${{ github.run_number }}"
-                  gh release create "$TAG" *.jar \
-                    --title "Release $TAG" \
-                    --notes "Automatisch generiert von GitHub Actions" \
-                    --draft=true \
-                    --prerelease=false
-              env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     buildExecutables:
         runs-on: ${{ matrix.os }}
@@ -117,3 +89,32 @@ jobs:
               with:
                   name: executable-${{ matrix.os }}
                   path: app-*.zip
+    deploy:
+        needs: [build, buildExecutables]
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v3
+              with:
+                  fetch-depth: 0
+
+            - name: Download the JARs
+              uses: actions/download-artifact@v4
+              with:
+                  name: Blockly-JARs
+
+            - name: Install GitHub CLI
+              run: sudo apt update && sudo apt install -y gh
+
+            - name: Create GitHub Release
+              run: |
+                  TAG="v1.0.${{ github.run_number }}"
+                  gh release create "$TAG" *.jar *.zip \
+                    --title "Release $TAG" \
+                    --notes "Automatisch generiert von GitHub Actions" \
+                    --draft=true \
+                    --prerelease=false
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
