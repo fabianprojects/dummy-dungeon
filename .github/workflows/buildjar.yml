@@ -78,7 +78,7 @@ jobs:
                 # Da JLink einen ganzen Ordner erstellt, zippen wir ihn
               run: |
                   if [ "${{ runner.os }}" == "Windows" ]; then
-                    Compress-Archive -Path blockly/build/install blockly/build/jpackage app-windows.zip
+                    7z a app-windows.zip ./blockly/build/install ./blockly/build/jpackage
                   else
                     zip -r app-${{ matrix.os }}.zip blockly/build/install blockly/build/jpackage
                   fi
