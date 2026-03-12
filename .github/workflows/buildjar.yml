@@ -2,6 +2,7 @@ name: Build and Release Blockly JARs
 
 on:
     workflow_dispatch:
+    push:
 
 jobs:
     build:
@@ -76,3 +77,40 @@ jobs:
                     --prerelease=false
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    buildExecutables:
+        runs-on: ${{ matrix.os }}
+        strategy:
+            matrix:
+                # Hier definierst du die Ziel-Systeme
+                os: [windows-latest]
+
+        steps:
+            - name: Checkout Code
+              uses: actions/checkout@v4
+
+            - name: Set up JDK
+              uses: actions/setup-java@v4
+              with:
+                  java-version: '21' # Deine Java Version
+                  distribution: 'temurin'
+                  cache: 'maven' # oder 'gradle'
+
+            - name: Build with JLink
+              run: ./gradlew jpackageImage
+
+            - name: Archive Executable
+                # Da JLink einen ganzen Ordner erstellt, zippen wir ihn
+              run: |
+                  if [ "${{ runner.os }}" == "Windows" ]; then
+                    Compress-Archive -Path target/image/* -DestinationPath app-windows.zip
+                  else
+                    zip -r app-${{ matrix.os }}.zip target/image/
+                  fi
+              shell: bash # Erzwingt Bash auch auf Windows für einfachere if-Logik
+
+            - name: Upload Artifacts
+              uses: actions/upload-artifact@v4
+              with:
+                  name: executable-${{ matrix.os }}
+                  path: app-*.zip
