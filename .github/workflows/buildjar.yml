@@ -39,7 +39,7 @@ jobs:
 
             # 4. Beide JARs bauen (Desktop und Web)
             - name: Build JARs with Gradle
-              run: ./gradlew jarDesktop jarWeb
+              run: ./gradlew jar
 
             # 5. Beide JAR-Artefakte für den nächsten Job speichern
             - name: Upload Build Artifacts
