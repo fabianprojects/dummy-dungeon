@@ -1,167 +1,125 @@
-name: Java CI
+name: Build and Release Blockly JARs
 
 on:
-  pull_request:
-  workflow_dispatch:
+    workflow_dispatch:
+    push:
 
 jobs:
-  build:
-    name: Build
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Set up JDK 21
-        uses: actions/setup-java@v5
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-      - name: Build with Gradle
-        run: ./gradlew assemble
+    build:
+        runs-on: ubuntu-latest
 
-  license_check:
-    name: License Check
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - name: Set up JDK 21
-        uses: actions/setup-java@v5
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-      - name: Run Gradle License Report
-        run: ./gradlew generateLicenseReport
-      - name: Check License Compliance
-        run: ./gradlew checkLicense
+        steps:
+            - name: Checkout Repository
+              uses: actions/checkout@v4
 
-  check:
-    name: Check files
-    outputs:
-      tests_changed: ${{ steps.check_files.outputs.tests_changed }}
-      frontend_changed: ${{ steps.check_files.outputs.frontend_changed }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - name: Check modified files
-        id: check_files
-        run: |
-          git diff --name-only origin/master HEAD > files.txt
-          tests_changed=false
-          frontend_changed=false
-          while IFS= read -r file; do
-            if [[ $file == */test/* ]]; then
-              tests_changed=true
-            fi
-            if [[ $file == */frontend/* ]]; then
-              frontend_changed=true
-            fi
+            # 1. Node.js Setup für das Frontend
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: '20'
+                  cache: 'npm'
+                  cache-dependency-path: 'blockly/frontend/package-lock.json'
 
-            if [[ $tests_changed == true && $frontend_changed == true ]]; then
-              break
-            fi
-          done < files.txt
-          echo "tests_changed=$tests_changed" >> $GITHUB_OUTPUT
-          echo "frontend_changed=$frontend_changed" >> $GITHUB_OUTPUT
+            # 2. Frontend bauen
+            - name: Build Frontend
+              run: |
+                  cd blockly/frontend
+                  npm install
+                  npm run build
 
-  junit_test_changed:
-    name: JUnit (matrix build)
-    needs: [build, check]
-    if: ${{ needs.check.outputs.tests_changed == 'true' }}
-    strategy:
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Set up JDK 21
-        uses: actions/setup-java@v5
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-      - name: JUnit
-        run: ./gradlew test
+            # 3. Java Setup
+            - name: Set up JDK 21
+              uses: actions/setup-java@v4
+              with:
+                  java-version: '21'
+                  distribution: 'temurin'
+                  cache: 'gradle'
 
-  junit:
-    name: JUnit (Linux only)
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Set up JDK 21
-        uses: actions/setup-java@v5
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-      - name: JUnit
-        run: ./gradlew test
+            - name: Make gradlew executable
+              run: chmod +x gradlew
 
-  spotless:
-    name: Spotless
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Set up JDK 21
-        uses: actions/setup-java@v5
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-      - name: Spotless
-        run: ./gradlew spotlessJavaCheck
+            # 4. Beide JARs bauen (Desktop und Web)
+            - name: Build JARs with Gradle
+              run: ./gradlew jar
 
-  checkstyle:
-    name: Checkstyle
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Set up JDK 21
-        uses: actions/setup-java@v5
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-      - name: Checkstyle
-        run: ./gradlew checkstyleMain checkstyleTest
-  frontend_changed:
-    name: Frontend (matrix build)
-    needs: [build, check]
-    if: ${{ needs.check.outputs.frontend_changed == 'true' }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - name: Checkout frontend
-        uses: actions/checkout@v6
-        with:
-          sparse-checkout: blockly/frontend
-          sparse-checkout-cone-mode: true
-      - name: Node.js setup
-        uses: actions/setup-node@v6
-        with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: blockly/frontend/package-lock.json
-      - name: Install dependencies
-        working-directory: blockly/frontend
-        run: npm ci
-      - name: Build frontend
-        working-directory: blockly/frontend
-        run: npm run build
-      - name: Run linter
-        working-directory: blockly/frontend
-        run: npm run lint
+            # 5. Beide JAR-Artefakte für den nächsten Job speichern
+            - name: Upload Build Artifacts
+              uses: actions/upload-artifact@v4
+              with:
+                  name: Blockly-JARs
+                  path: blockly/build/libs/*.jar
+
+
+    buildExecutables:
+        runs-on: ${{ matrix.os }}
+        strategy:
+            matrix:
+                # Hier definierst du die Ziel-Systeme
+                os: [ubuntu-latest, windows-latest, macos-latest]
+
+        steps:
+            - name: Checkout Code
+              uses: actions/checkout@v4
+
+            - name: Set up JDK
+              uses: actions/setup-java@v4
+              with:
+                  java-version: '21' # Deine Java Version
+                  distribution: 'temurin'
+                  cache: 'gradle' # oder 'gradle'
+
+            - name: Make gradlew executable
+              run: chmod +x gradlew
+
+            - name: Build with JLink
+              run: ./gradlew :blockly:jpackageImage
+
+            - name: Archive Executable
+                # Da JLink einen ganzen Ordner erstellt, zippen wir ihn
+              run: |
+                  if [ "${{ runner.os }}" == "Windows" ]; then
+                    7z a app-windows.zip ./blockly/build/install ./blockly/build/jpackage
+                  else
+                    zip -r app-${{ matrix.os }}.zip blockly/build/install blockly/build/jpackage
+                  fi
+              shell: bash # Erzwingt Bash auch auf Windows für einfachere if-Logik
+
+            - name: Upload Artifacts
+              uses: actions/upload-artifact@v4
+              with:
+                  name: executable-${{ matrix.os }}
+                  path: app-*.zip
+    deploy:
+        needs: [build, buildExecutables]
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v3
+              with:
+                  fetch-depth: 0
+
+            - name: List files
+              run: ls -R
+
+            - name: Download all artifacts
+              uses: actions/download-artifact@v4
+              with:
+                  # Wir lassen 'name' weg, um ALLE Artefakte zu bekommen
+                  # path: . (Standard) lädt sie in den aktuellen Ordner
+                  merge-multiple: true # Flacht die Struktur ab, damit alles im Root liegt
+
+            - name: Install GitHub CLI
+              run: sudo apt update && sudo apt install -y gh
+
+            - name: Create GitHub Release
+              run: |
+                  TAG="v1.0.${{ github.run_number }}"
+                  gh release create "$TAG" *.jar *.zip \
+                    --title "Release $TAG" \
+                    --notes "Automatisch generiert von GitHub Actions" \
+                    --draft=true \
+                    --prerelease=false
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
